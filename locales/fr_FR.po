@@ -854,7 +854,7 @@ msgstr "Voulez-vous supprimer les éléments sélectionnés ?"
 
 #: inc/form_language.class.php:344
 msgid "Original string"
-msgstr "Chaîne original"
+msgstr "Chaîne originale"
 
 #: inc/form_language.class.php:396
 msgid "Add a new language"

@@ -29,8 +29,6 @@
  * ---------------------------------------------------------------------
  */
 
-use Glpi\Toolbox\Sanitizer;
-
 if (!defined('GLPI_ROOT')) {
    die("Sorry. You can't access this file directly");
 }
@@ -136,64 +134,54 @@ class PluginFormcreatorTranslation
       return ($json === true) ? json_encode($ret) : $ret;
    }
 
-   /**
-    * get an HTML input for a translatable string
-    *
-    * @param PluginFormcreatorForm_Language $formLanguage
-    * @param string $id
-    * @return void
-    */
-   public static function getEditorFieldsHtml(PluginFormcreatorForm_Language $formLanguage, string $id = '') {
-      $out = '';
+   public static function getEditorInputs(PluginFormcreatorForm_Language $formLanguage, string $id = ''): array {
       $form = new PluginFormcreatorForm();
-      $form->getFromDB($formLanguage->fields['plugin_formcreator_forms_id']);
+      if (!$form->getFromDB($formLanguage->fields[PluginFormcreatorForm::getForeignKeyField()])) {
+         return [];
+      }
 
-      // Find the strings to translate
-      $translatableString = $form->getTranslatableStrings([
-         'language'      => $formLanguage->fields['name'],
-         'is_translated' => ($id != ''),
+      $language = $formLanguage->fields['name'];
+      $strings = $form->getTranslatableStrings([
+         'language' => $language,
+         'is_translated' => $id !== '',
+         'id' => $id,
       ]);
-      if (count($translatableString['id']) < 1) {
-         $out .= '<td colspan="2">' . __('No more string to translate', 'formcreator') . '</td>';
-         return $out;
+      if ($id === '') {
+         $id = array_key_first($strings['id'] ?? []);
       }
-      if ($id == '') {
-         // find the first string to translate
-         reset($translatableString['id']);
-         $id = key($translatableString['id']);
-      }
-      if (!isset($translatableString['id'][$id])) {
-         // Show nothing if string definitively not found
-         // Should not happen
-         return '';
+      $type = $strings['id'][$id] ?? null;
+      if ($type === null) {
+         return [];
       }
 
-      $type = $translatableString['id'][$id] ?? 'string';
-      $original = $translatableString[$type][$id];
+      $original = $strings[$type][$id];
+      $translation = $form->getTranslations($language)[$original] ?? '';
+      $richText = $type === 'text';
 
-      // Find the translation if any
-      $translations = $form->getTranslations($formLanguage->fields['name']);
-      $translatedString = $translations[$original] ?? '';
-
-      switch ($type) {
-         case 'itemlink':
-         case 'string':
-            $out .= '<td>' . $original . Html::hidden("id", ['value' => $id]) . '</td>';
-            $out .= '<td>' . Html::input("value", ['value' => $translatedString]) . '</td>';
-            break;
-
-         case 'text':
-            $out .= '<td>' . Html::entity_decode_deep($original) . Html::hidden("id", ['value' => $id]) . '</td>';
-            $out .= '<td>' . Html::textarea([
-               'name'  => "value",
-               'value' => $translatedString,
-               'enable_richtext' => true,
-               'display' => false,
-            ]) . '</td>';
-      }
-      $out .= Html::scriptBlock('$(\'input[name="value"]\').focus(); $(\'textarea[name="value"]\').focus();');
-
-      return $out;
+      return [
+         __('Original string', 'formcreator') => [
+            'content' => $richText
+               ? Html::clean($original, false)
+               : htmlspecialchars(Html::entity_decode_deep($original), ENT_QUOTES, 'UTF-8'),
+            'col_md' => 12,
+            'col_lg' => 12,
+         ],
+         __('Translation', 'formcreator') => [
+            'type' => $richText ? 'richtextarea' : 'text',
+            'name' => 'value',
+            'lang' => str_replace('_', '-', $language),
+            'value' => $richText
+               ? htmlspecialchars(Html::clean($translation, false), ENT_QUOTES, 'UTF-8')
+               : Html::entity_decode_deep($translation),
+            'col_md' => 12,
+            'col_lg' => 12,
+         ],
+         [
+            'type' => 'hidden',
+            'name' => 'id',
+            'value' => $id,
+         ],
+      ];
    }
 
    /**
@@ -229,7 +217,10 @@ class PluginFormcreatorTranslation
       $translatableStrings = $form->getTranslatableStrings([
          'id' => $input['id'],
       ]);
-      $type = $translatableStrings['id'][$input['id']];
+      $type = $translatableStrings['id'][$input['id']] ?? null;
+      if ($type === null) {
+         return false;
+      }
       $original = $translatableStrings[$type][$input['id']];
 
       $translations[$original] = Toolbox::stripslashes_deep($input['value']);

@@ -615,58 +615,11 @@ function buildTiles(list) {
 
 class PluginFormcreator {
     constructor() {
-        this.spinner = '<div"><img src="../../../pics/spinner.48.gif" style="margin-left: auto; margin-right: auto; display: block;" width="48px"></div>';
-
-        this.modalSetings = {
-            autoOpen: false,
-            height: 'auto',
-            width: '600px',
-            minWidth: '600px',
-            modal: true,
-            position: { my: 'center' },
-            close: function () {
-                $(this).dialog('close');
-                $(this).remove();
-            }
-        };
-
         // Properties of the item when the user begins to change it
         this.initialPosition = {};
         this.changingItemId = 0;
         this.questionsColumns = 4; // @see PluginFormcreatorSection::COLUMNS
         this.dirty = false;
-
-        // Initialize jQuery extensions and event listeners
-        this._initializeExtensions();
-    }
-
-    _initializeExtensions() {
-        // make a new selector equivalent to :contains(...) but case insensitive
-        jQuery.expr[":"].icontains = jQuery.expr.createPseudo(function (arg) {
-            return function (elem) {
-                return jQuery(elem).text().toUpperCase().indexOf(arg.toUpperCase()) >= 0;
-            };
-        });
-
-        // filter override results
-        var debounce;
-        $(document).on('change paste keyup', '.plugin_formcreator_filter_translations > input', function () {
-            var text = $(this).val();
-
-            // delay event by a little time to avoid trigger on each key press
-            window.clearTimeout(debounce);
-            debounce = window.setTimeout(function () {
-                // reshow all tr
-                $(".translation_list tbody tr").show();
-
-                // find tr with searched text inside
-                var tr_with_text = $(".translation_list tbody tr:has(td:icontains(" + text + "))");
-
-                // hide other tr
-                var tr_inverse = $(".translation_list tbody tr").not(tr_with_text);
-                tr_inverse.hide();
-            }, 200);
-        });
     }
 
     initGridStack(sectionId) {
@@ -1295,70 +1248,123 @@ class PluginFormcreator {
         $('.glpi_tabs [role="tabpanel"][aria-hidden="true"] ').empty();
     }
 
-    showTranslationEditor(object) {
-        const formlanguageId = $(object).closest('[data-itemtype="PluginFormcreatorForm_Language"][data-id]').attr('data-id');
-        const plugin_formcreator_translations_id = $(object).find('input[name="id"]').val();
-        $('#plugin_formcreator_editTranslation').load(formcreatorRootDoc + '/ajax/edit_translation.php', {
-            plugin_formcreator_form_languages_id: formlanguageId,
-            plugin_formcreator_translations_id: ''
-        });
-    }
-
-    newTranslation(formLanguageId) {
-        const modal = $(this.spinner)
-            .dialog(this.modalSetings)
-            .on('dialogclose', function (e, ui) {
-                reloadTab();
-            });
-        $.post({
-            url: '../ajax/form_language.php',
-            data: {
-                action: 'newTranslation',
-                id: formLanguageId,
+    bindTranslationActions(tableId) {
+        const form = document.getElementById(tableId + '-delete');
+        window['massiveaction_window' + tableId] = {
+            dialog() {
+                const selection = window.ITSMTable.get(tableId).getSelection();
+                form.querySelectorAll('[data-translation-selection]').forEach(input => input.remove());
+                for (const row of selection) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = row.value;
+                    input.value = '1';
+                    input.dataset.translationSelection = '';
+                    form.append(input);
+                }
+                if (selection.length > 0) {
+                    form.requestSubmit();
+                }
             }
-        }).done(function (data) {
-            modal.html(data).dialog('open');
-        }).fail(function () {
-            displayAjaxMessageAfterRedirect();
-            modal.html('');
-        });
+        };
     }
 
-    saveNewTranslation(element) {
-        const that = this;
-        const form = document.querySelector('form[name="plugin_formcreator_translation"]');
-        tinyMCE.triggerSave();
-        $.post({
-            url: '../ajax/translation.php',
-            data: $(element).closest('form').serializeArray()
-        }).fail(function () {
-            displayAjaxMessageAfterRedirect();
-        }).done(function () {
-            that.showTranslationEditor(form);
-        });
-    }
-
-    showUpdateTranslationForm(element) {
-        const formLanguageId = $(element).closest('[data-itemtype="PluginFormcreatorForm_Language"][data-id]').attr('data-id');
-        const translationId = $(element.closest('[data-itemtype="PluginFormcreatorTranslation"]')).attr('data-id');
-        const modal = $(this.spinner);
-        modal.dialog(this.modalSetings)
-            .on('dialogclose', function (e, ui) {
-                reloadTab();
-            });
-        $.post({
-            url: '../ajax/form_language.php',
-            data: {
-                action: 'translation',
-                id: formLanguageId,
-                plugin_formcreator_translations_id: translationId
+    openTranslationEditor(formLanguageId, translationId = '') {
+        const endpoint = formcreatorRootDoc + '/ajax/form_language.php';
+        const modal = $('#plugin-formcreator-translations-' + formLanguageId + '-editor');
+        if (modal.data('translation-editor-active')) {
+            return;
+        }
+        modal.data('translation-editor-active', true);
+        const trigger = document.activeElement;
+        const body = modal.find('.modal-body');
+        // CKEditor attaches its contextual controls outside the modal.
+        const dialog = window.bootstrap.Modal.getOrCreateInstance(modal[0], { focus: false });
+        let saved = false;
+        let pending = false;
+        const destroyEditor = () => {
+            const field = body.find('textarea[name="value"]')[0];
+            const editor = field && window[field.id];
+            if (editor && typeof editor.destroy === 'function') {
+                delete window[field.id];
+                return editor.destroy();
             }
-        }).done(function (data) {
-            modal.html(data).dialog('open');
-            // we edit a translation, then close the dialog when saving the values
-            modal.find('form').on('submit', function () {
-                modal.dialog('close');
-            })
+            return Promise.resolve();
+        };
+
+        modal.on('hide.bs.modal.translationEditor', event => {
+            if (pending) {
+                event.preventDefault();
+            }
+        }).one('shown.bs.modal.translationEditor', () => {
+            modal.find('.btn-close').trigger('focus');
+        }).one('hidden.bs.modal.translationEditor', () => {
+            destroyEditor().finally(() => {
+                body.empty();
+                modal.off('.translationEditor').removeData('translation-editor-active');
+                dialog.dispose();
+                if (saved) {
+                    reloadTab();
+                } else {
+                    trigger?.focus();
+                }
+            });
+        });
+
+        const loadEditor = () => $.post(endpoint, {
+            action: translationId ? 'translation' : 'newTranslation',
+            id: formLanguageId,
+            plugin_formcreator_translations_id: translationId
+        });
+
+        modal.on('submit.translationEditor', 'form[name="plugin_formcreator_translation"]', function (event) {
+            if (event.isDefaultPrevented()) {
+                return;
+            }
+            event.preventDefault();
+            if (pending) {
+                return;
+            }
+
+            const form = $(this);
+            const submit = form.find('button[type="submit"]');
+            pending = true;
+            submit.prop('disabled', true);
+            const finish = () => {
+                pending = false;
+                submit.prop('disabled', false);
+            };
+
+            $.post(form.attr('action'), form.serializeArray()).done(function () {
+                saved = true;
+                if (translationId) {
+                    finish();
+                    dialog.hide();
+                    return;
+                }
+                loadEditor().done(function (html) {
+                    destroyEditor().finally(() => {
+                        body.html(html);
+                        finish();
+                    });
+                }).fail(function () {
+                    finish();
+                    dialog.hide();
+                    displayAjaxMessageAfterRedirect();
+                });
+            }).fail(function () {
+                finish();
+                displayAjaxMessageAfterRedirect();
+            });
+        });
+
+        loadEditor().done(function (html) {
+            body.html(html);
+            dialog.show();
+        }).fail(function () {
+            modal.off('.translationEditor').removeData('translation-editor-active');
+            dialog.dispose();
+            displayAjaxMessageAfterRedirect();
         });
     }
 

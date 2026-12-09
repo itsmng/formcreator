@@ -37,20 +37,16 @@ if (!(new Plugin())->isActivated('formcreator')) {
 
 Session::checkRight('entity', UPDATE);
 
-if (!isset($_POST['plugin_formcreator_forms_languages_id'])) {
+if (!isset($_POST['plugin_formcreator_forms_languages_id'])
+    || !is_string($_POST['id'] ?? null)
+    || !preg_match('/^[a-f0-9]{32}$/D', $_POST['id'])
+    || !is_string($_POST['value'] ?? null)) {
    http_response_code(400);
-   die();
-}
-if (!isset($_POST['id'])) {
-   http_response_code(400);
-   die();
-}
-if (!isset($_POST['value'])) {
-   http_response_code(400);
-   die();
+   exit;
 }
 
+$formLanguage = new PluginFormcreatorForm_Language();
+$formLanguage->check((int) $_POST['plugin_formcreator_forms_languages_id'], UPDATE);
 if (!(new PluginFormcreatorTranslation())->add($_POST)) {
    http_response_code(400);
-   die();
 }

@@ -36,28 +36,15 @@ if (!(new Plugin())->isActivated('formcreator')) {
    Html::displayNotFoundError();
 }
 
-if (!isset($_POST['action'])) {
+$action = $_POST['action'] ?? '';
+$translationId = $_POST['plugin_formcreator_translations_id'] ?? '';
+if (!isset($_POST['id'])
+    || !in_array($action, ['newTranslation', 'translation'], true)
+    || ($action === 'translation' && (!is_string($translationId) || !preg_match('/^[a-f0-9]{32}$/D', $translationId)))) {
    http_response_code(400);
-   die();
-}
-if (!isset($_POST['id'])) {
-   http_response_code(400);
-   die();
+   exit;
 }
 
-$_POSt['id'] = (int) $_POST['id'];
 $formLanguage = new PluginFormcreatorForm_Language();
-if (!$formLanguage->getFromDB((int) $_POST['id'])) {
-   http_response_code(404);
-   die();
-}
-
-switch ($_POST['action']) {
-   case 'newTranslation':
-      $formLanguage->showNewTranslation();
-      break;
-
-   case 'translation':
-      $formLanguage->showTranslationEntry($_POST);
-      break;
-}
+$formLanguage->check((int) $_POST['id'], UPDATE);
+$formLanguage->showTranslationEditor($action === 'translation' ? $translationId : '');
