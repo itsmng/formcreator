@@ -932,7 +932,6 @@ class PluginFormcreatorForm extends CommonDBTM implements
 
       $table_cat = getTableForItemType('PluginFormcreatorCategory');
       $table_form = getTableForItemType('PluginFormcreatorForm');
-      $table_fp = getTableForItemType('PluginFormcreatorForm_Profile');
       $table_section = getTableForItemType('PluginFormcreatorSections');
       $table_question = getTableForItemType('PluginFormcreatorQuestions');
       $table_formLanguage = getTableForItemType(PluginFormcreatorForm_Language::class);
@@ -977,14 +976,7 @@ class PluginFormcreatorForm extends CommonDBTM implements
             ]
          ];
       }
-      $where_form['AND'][] = [
-         'OR' => [
-            'access_rights' => ['!=', PluginFormcreatorForm::ACCESS_RESTRICTED],
-            [
-               "$table_fp.profiles_id" => $_SESSION['glpiactiveprofile']['id']
-            ]
-         ]
-      ];
+      $where_form['AND'][] = self::getAccessCriteria($table_form);
 
       $result_forms = $DB->request([
          'SELECT' => [
@@ -1008,12 +1000,6 @@ class PluginFormcreatorForm extends CommonDBTM implements
                'FKEY' => [
                   $table_question => PluginFormcreatorSection::getForeignKeyField(),
                   $table_section => 'id'
-               ]
-            ],
-            $table_fp => [
-               'FKEY' => [
-                  $table_fp => PluginFormcreatorForm::getForeignKeyField(),
-                  $table_form => 'id',
                ]
             ],
             $table_formLanguage => [
@@ -1134,18 +1120,7 @@ class PluginFormcreatorForm extends CommonDBTM implements
                "$table_form.is_default" => ['<>', '0']
             ] + $dbUtils->getEntitiesRestrictCriteria($table_form, '', '', true, false),
          ];
-         $where_form['AND'][] = [
-            'OR' => [
-               'access_rights' => ['!=', PluginFormcreatorForm::ACCESS_RESTRICTED],
-               "$table_form.id" => new QuerySubQuery([
-                  'SELECT' => 'plugin_formcreator_forms_id',
-                  'FROM' => $table_fp,
-                  'WHERE' => [
-                     'profiles_id' => $_SESSION['glpiactiveprofile']['id']
-                  ]
-               ])
-            ]
-         ];
+         $where_form['AND'][] = self::getAccessCriteria($table_form);
 
          $query_forms = [
             'SELECT' => [
@@ -1919,18 +1894,7 @@ class PluginFormcreatorForm extends CommonDBTM implements
                   "$formTable.language" => [$_SESSION['glpilanguage'], '0', '', null],
                   "$formLanguage.name" => $_SESSION['glpilanguage'],
                ],
-               [
-                  'OR' => [
-                     "$formTable.access_rights" => ['<>', PluginFormcreatorForm::ACCESS_RESTRICTED],
-                     "$formTable.id" => new QuerySubQuery([
-                        'SELECT' => $formFk,
-                        'FROM' => $formProfileTable,
-                        'WHERE' => [
-                           'profiles_id' => $_SESSION['glpiactiveprofile']['id']
-                        ]
-                     ]),
-                  ],
-               ],
+               self::getAccessCriteria($formTable),
             ] + (new DbUtils())->getEntitiesRestrictCriteria($formTable, '', '', (new self())->maybeRecursive()),
 
          ])->next()['c'];
@@ -2943,13 +2907,54 @@ class PluginFormcreatorForm extends CommonDBTM implements
       return $nb;
    }
 
+   public static function getAccessCriteria(string $formTable): array
+   {
+      $allowed = ["$formTable.access_rights" => ['<>', self::ACCESS_RESTRICTED]];
+      $formFk = self::getForeignKeyField();
+
+      if (isset($_SESSION['glpiactiveprofile']['id'])) {
+         $allowed[] = [
+            "$formTable.id" => new QuerySubQuery([
+               'SELECT' => $formFk,
+               'FROM' => PluginFormcreatorForm_Profile::getTable(),
+               'WHERE' => ['profiles_id' => $_SESSION['glpiactiveprofile']['id']],
+            ]),
+         ];
+      }
+
+      if (!empty($_SESSION['glpigroups'])) {
+         $allowed[] = [
+            "$formTable.id" => new QuerySubQuery([
+               'SELECT' => $formFk,
+               'FROM' => 'glpi_plugin_formcreator_forms_groups',
+               'WHERE' => ['groups_id' => $_SESSION['glpigroups']],
+            ]),
+         ];
+      }
+
+      return ['OR' => $allowed];
+   }
+
+   public function matchesAccessCriteria(): bool
+   {
+      global $DB;
+
+      $formTable = self::getTable();
+      return $DB->request([
+         'FROM' => $formTable,
+         'WHERE' => [
+            "$formTable.id" => $this->getID(),
+            self::getAccessCriteria($formTable),
+         ],
+         'LIMIT' => 1,
+      ])->count() > 0;
+   }
+
    public static function getFormRestrictionCriterias($formTable = '')
    {
       if ($formTable == '') {
          $formTable = PluginFormcreatorForm::getTable();
       }
-      $formFk = self::getForeignKeyField();
-      $table_fp = PluginFormcreatorForm_Profile::getTable();
       $entitiesRestrict = (new DBUtils())->getEntitiesRestrictCriteria($formTable, '', '', true, false);
       $language = $_SESSION['glpilanguage'];
 
@@ -2957,18 +2962,7 @@ class PluginFormcreatorForm extends CommonDBTM implements
          "$formTable.is_active" => 1,
          "$formTable.is_deleted" => 0,
          "$formTable.language" => [$language, 0, null, ''],
-         [
-            'OR' => [
-               "$formTable.access_rights" => ['<>', PluginFormcreatorForm::ACCESS_RESTRICTED],
-               "$formTable.id" => new QuerySubQuery([
-                  'SELECT' => $formFk,
-                  'FROM' => $table_fp,
-                  'WHERE' => [
-                     'profiles_id' => $_SESSION['glpiactiveprofile']['id']
-                  ]
-               ]),
-            ],
-         ],
+         self::getAccessCriteria($formTable),
       ] + $entitiesRestrict;
 
       return $restriction;
@@ -3209,7 +3203,7 @@ class PluginFormcreatorForm extends CommonDBTM implements
       // Check restrictions if needed
       if (
          $this->fields['access_rights'] == self::ACCESS_RESTRICTED
-         && !PluginFormcreatorFormAccessType::canSeeRestrictedForm($this)
+         && !$this->matchesAccessCriteria()
       ) {
          return false;
       }

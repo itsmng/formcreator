@@ -58,18 +58,13 @@ if ($form->fields['access_rights'] != PluginFormcreatorForm::ACCESS_PUBLIC) {
    }
 }
 
-if (!Session::haveRight('entity', UPDATE) && $form->fields['access_rights'] == PluginFormcreatorForm::ACCESS_RESTRICTED) {
-   $iterator = $DB->request(PluginFormcreatorForm_Profile::getTable(), [
-      'WHERE' => [
-         'profiles_id'                 => $_SESSION['glpiactiveprofile']['id'],
-         'plugin_formcreator_forms_id' => $form->getID()
-      ],
-      'LIMIT' => 1
-   ]);
-   if (count($iterator) == 0) {
-      http_response_code(403);
-      exit();
-   }
+if (
+   !Session::haveRight('entity', UPDATE)
+   && $form->fields['access_rights'] == PluginFormcreatorForm::ACCESS_RESTRICTED
+   && !$form->matchesAccessCriteria()
+) {
+   http_response_code(403);
+   exit();
 }
 
 try {

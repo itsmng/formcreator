@@ -95,7 +95,6 @@ class PluginFormcreatorCategory extends CommonTreeDropdown
 
       $cat_table  = PluginFormcreatorCategory::getTable();
       $form_table = PluginFormcreatorForm::getTable();
-      $table_fp   = PluginFormcreatorForm_Profile::getTable();
 
       $query_faqs = KnowbaseItem::getListRequest([
          'faq'      => '1',
@@ -122,14 +121,7 @@ class PluginFormcreatorCategory extends CommonTreeDropdown
             'is_deleted'   => '0',
             "$form_table.plugin_formcreator_categories_id" => new QueryExpression("$cat_table.id"),
             'language' => [$_SESSION['glpilanguage'], '', '0', null],
-            'OR' => [
-               'access_rights' => ['!=', PluginFormcreatorForm::ACCESS_RESTRICTED],
-               'id' => new QuerySubQuery([
-                  'SELECT' => 'plugin_formcreator_forms_id',
-                  'FROM' => $table_fp,
-                  'WHERE' => ['profiles_id' => $_SESSION['glpiactiveprofile']['id']],
-               ])
-            ]
+            PluginFormcreatorForm::getAccessCriteria($form_table),
          ]
          + ($helpdeskHome ? ['helpdesk_home' => '1']: [])
          + $entityRestrict,
