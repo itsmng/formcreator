@@ -209,12 +209,12 @@ class PluginFormcreatorTargetTicket extends PluginFormcreatorAbstractTarget
             __('Due Date', 'formcreator') => $this->showDueDateSettings(),
             __('SLA') => $this->showSLASettings(),
             __('OLA') => $this->showOLASettings(),
-            __('Type') => $this->showTypeSettings(),
+            __('Request type', 'formcreator') => $this->showTypeSettings(),
             __('Associated elements') => $this->showAssociateSettings(),
             __('Category') => $this->showCategorySettings(),
             __('Urgency') => $this->showUrgencySettings(),
             __('Location') => $this->showLocationSettings(),
-            __('Composite tickets') => $this->showCompositeTicketSettings(),
+            __('Composite tickets', 'formcreator') => $this->showCompositeTicketSettings(),
             __('Followup') => [
                'visible' => true,
                'inputs' => [
@@ -253,7 +253,7 @@ class PluginFormcreatorTargetTicket extends PluginFormcreatorAbstractTarget
       $elements = [
          PluginFormcreatorTargetTicket::class => __('An other destination of this form', 'formcreator'),
          Ticket::class                        => __('An existing ticket', 'formcreator'),
-         PluginFormcreatorQuestion::class     => __('A ticket from an answer to a question'),
+         PluginFormcreatorQuestion::class     => __('A ticket from an answer to a question', 'formcreator'),
       ];
 
       $ticketList = '';
@@ -306,15 +306,15 @@ class PluginFormcreatorTargetTicket extends PluginFormcreatorAbstractTarget
                'type' => 'select',
                'name' => '_linktype',
                'values' => [
-                  Ticket_Ticket::LINK_TO     => __('Linked to', 'formcreator'),
-                  Ticket_Ticket::PARENT_OF   => __('Parent of', 'formcreator'),
+                  Ticket_Ticket::LINK_TO     => __('Linked to'),
+                  Ticket_Ticket::PARENT_OF   => __('Parent of'),
                   Ticket_Ticket::SON_OF    => __('Child of', 'formcreator'),
                   Ticket_Ticket::DUPLICATE_WITH => __('Duplicate of', 'formcreator'),
                ],
                'value' => Ticket_Ticket::LINK_TO,
                'col_lg' => 6,
             ],
-            __('Link item type') => [
+            __('Link item type', 'formcreator') => [
                'type' => 'select',
                'id' => 'selectForLinkItemtypeTargetTicket',
                'name' => '_link_itemtype',
@@ -330,7 +330,7 @@ class PluginFormcreatorTargetTicket extends PluginFormcreatorAbstractTarget
                ]
 
             ],
-            __('Target Ticket') => [
+            self::getTypeName(1) => [
                'type' => 'select',
                'id' => 'selectForLinkTargetTicket',
                'name' => '_link_targettickets_id',
@@ -862,7 +862,7 @@ class PluginFormcreatorTargetTicket extends PluginFormcreatorAbstractTarget
       $block = [
          'visible' => true,
          'inputs' => [
-            __('Request type') => [
+            __('Request type', 'formcreator') => [
                'type' => 'select',
                'id' => 'selectForTypeRuleTargetTicket',
                'name' => 'type_rule',

@@ -1706,18 +1706,50 @@ msgstr ""
 msgid "Enable See all tab"
 msgstr ""
 
-<<<<<<< HEAD
-#: inc/config.class.php:92
-msgid "Enable ticket status counter"
-msgstr ""
-
-#: inc/wizard.class.php:261
-=======
 #: inc/config.class.php:106
 msgid "Enable ticket status counter"
 msgstr ""
 
 #: inc/wizard.class.php:259
->>>>>>> latest
 msgid "Pending"
+msgstr ""
+
+#: inc/form.class.php:708
+msgid "Lock question positions"
+msgstr ""
+
+#: inc/targetticket.class.php:209 inc/targetchange.class.php:471
+msgid "Due Date"
+msgstr ""
+
+#: inc/abstracttarget.class.php:1002
+msgid "Due date question"
+msgstr ""
+
+#: inc/abstracttarget.class.php:1011
+msgid "Due date value"
+msgstr ""
+
+#: inc/abstracttarget.class.php:1020
+msgid "Due date period"
+msgstr ""
+
+#: inc/targetticket.class.php:217
+msgid "Composite tickets"
+msgstr ""
+
+#: inc/targetticket.class.php:317
+msgid "Link item type"
+msgstr ""
+
+#: inc/targetticket.class.php:311
+msgid "Child of"
+msgstr ""
+
+#: inc/targetticket.class.php:312
+msgid "Duplicate of"
+msgstr ""
+
+#: inc/targetticket.class.php:256
+msgid "A ticket from an answer to a question"
 msgstr ""

@@ -1776,3 +1776,43 @@ msgstr "Activer le compteur de statut de ticket"
 #: inc/wizard.class.php:261
 msgid "Pending"
 msgstr "En attente"
+
+#: inc/form.class.php:708
+msgid "Lock question positions"
+msgstr "Verrouiller la position des questions"
+
+#: inc/targetticket.class.php:209 inc/targetchange.class.php:471
+msgid "Due Date"
+msgstr "Date d’échéance"
+
+#: inc/abstracttarget.class.php:1002
+msgid "Due date question"
+msgstr "Question pour la date d’échéance"
+
+#: inc/abstracttarget.class.php:1011
+msgid "Due date value"
+msgstr "Délai avant échéance"
+
+#: inc/abstracttarget.class.php:1020
+msgid "Due date period"
+msgstr "Unité du délai"
+
+#: inc/targetticket.class.php:217
+msgid "Composite tickets"
+msgstr "Tickets composites"
+
+#: inc/targetticket.class.php:317
+msgid "Link item type"
+msgstr "Type d’élément à lier"
+
+#: inc/targetticket.class.php:311
+msgid "Child of"
+msgstr "Enfant de"
+
+#: inc/targetticket.class.php:312
+msgid "Duplicate of"
+msgstr "Doublon de"
+
+#: inc/targetticket.class.php:256
+msgid "A ticket from an answer to a question"
+msgstr "Un ticket issu de la réponse à une question"
