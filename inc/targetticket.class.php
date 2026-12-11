@@ -210,7 +210,7 @@ class PluginFormcreatorTargetTicket extends PluginFormcreatorAbstractTarget
             __('SLA') => $this->showSLASettings(),
             __('OLA') => $this->showOLASettings(),
             __('Request type', 'formcreator') => $this->showTypeSettings(),
-            __('Associated elements') => $this->showAssociateSettings(),
+            _n('Associated element', 'Associated elements', Session::getPluralNumber()) => $this->showAssociateSettings(),
             __('Category') => $this->showCategorySettings(),
             __('Urgency') => $this->showUrgencySettings(),
             __('Location') => $this->showLocationSettings(),
@@ -924,7 +924,7 @@ class PluginFormcreatorTargetTicket extends PluginFormcreatorAbstractTarget
       $block = [
          'visible' => true,
          'inputs' => [
-            __('Associated elements') => [
+            _n('Associated element', 'Associated elements', Session::getPluralNumber()) => [
                'type' => 'select',
                'name' => 'associate_rule',
                'values' => static::getEnumAssociateRule(),

@@ -486,7 +486,7 @@ class PluginFormcreatorTargetWorkflow extends PluginFormcreatorAbstractTarget
       $block = [
          'visible' => true,
          'inputs' => [
-            __('Associated elements') => [
+            _n('Associated element', 'Associated elements', Session::getPluralNumber()) => [
                'type' => 'select',
                'name' => 'associate_rule',
                'values' => static::getEnumAssociateRule(),

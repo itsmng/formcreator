@@ -378,6 +378,10 @@ msgstr "Annuler"
 msgid "Form author"
 msgstr "Auteur du formulaire"
 
+#: inc/target_actor.class.php:84
+msgid "Observer"
+msgstr "Observateur"
+
 #: inc/abstracttarget.class.php:2176 inc/target_actor.class.php:67
 msgid "Form validator"
 msgstr "Valideur du formulaire"

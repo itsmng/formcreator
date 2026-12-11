@@ -361,6 +361,10 @@ msgstr ""
 msgid "Form author"
 msgstr ""
 
+#: inc/target_actor.class.php:84
+msgid "Observer"
+msgstr ""
+
 #: inc/abstracttarget.class.php:2176 inc/target_actor.class.php:67
 msgid "Form validator"
 msgstr ""
