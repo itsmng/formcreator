@@ -1983,6 +1983,91 @@ SCRIPT;
    }
 
    /** Build the Formcreator source picker for the shared core actor cards. */
+   public function saveTargetSettings(array $input): bool {
+      global $DB;
+
+      $id = (int) ($input['id'] ?? 0);
+      $this->check($id, UPDATE);
+      $input['id'] = $id;
+      if (!$DB->beginTransaction()) {
+         Session::addMessageAfterRedirect(__('An error occurred'), false, ERROR);
+         return false;
+      }
+
+      try {
+         // Serialize target saves so concurrent additions cannot duplicate an actor.
+         $table = DBmysql::quoteName(static::getTable());
+         if (!$DB->query("SELECT id FROM $table WHERE id = $id FOR UPDATE")) {
+            throw new RuntimeException('Cannot lock target');
+         }
+         $this->saveActorChanges($input);
+         if (!$this->update($input)) {
+            $DB->rollBack();
+            return false;
+         }
+         if (!$DB->commit()) {
+            throw new RuntimeException('Cannot commit target settings');
+         }
+         return true;
+      } catch (Throwable $e) {
+         $DB->rollBack();
+         Toolbox::logError($e->getMessage());
+         Session::addMessageAfterRedirect(__('An error occurred'), false, ERROR);
+         return false;
+      }
+   }
+
+   private function saveActorChanges(array $input): void {
+      $actor = new PluginFormcreatorTarget_Actor();
+      $target = ['itemtype' => $this->getType(), 'items_id' => $this->getID()];
+
+      foreach ($input['_target_actor_remove'] ?? [] as $id) {
+         $criteria = $target + ['id' => (int) $id];
+         if ($actor->getFromDBByCrit($criteria) && !$actor->delete($criteria)) {
+            throw new RuntimeException('Cannot remove target actor');
+         }
+      }
+
+      foreach ($input['_target_actor_notification'] ?? [] as $id => $notification) {
+         if ($actor->getFromDBByCrit($target + ['id' => (int) $id])
+             && !$actor->update(['id' => (int) $id, 'use_notification' => (int) ($notification === '1' || $notification === 1)])) {
+            throw new RuntimeException('Cannot update target actor notification');
+         }
+      }
+
+      $roles = $actor::getEnumRole();
+      $types = $actor::getEnumActorType();
+      foreach ($input['_target_actor_add'] ?? [] as $role => $entries) {
+         foreach ($entries as $entry) {
+            $type = (int) ($entry['actor_type'] ?? 0);
+            $value = (int) ($entry['actor_value'] ?? 0);
+            $supplier = in_array($type, [$actor::ACTOR_TYPE_SUPPLIER, $actor::ACTOR_TYPE_QUESTION_SUPPLIER], true);
+            $supervisor = $type === $actor::ACTOR_TYPE_AUTHORS_SUPERVISOR;
+            $requiresValue = !in_array($type, [$actor::ACTOR_TYPE_AUTHOR, $actor::ACTOR_TYPE_VALIDATOR, $actor::ACTOR_TYPE_AUTHORS_SUPERVISOR], true);
+            if (!isset($roles[$role], $types[$type])
+                || ($supplier && $role !== $actor::ACTOR_ROLE_ASSIGNED)
+                || ($supervisor && $role === $actor::ACTOR_ROLE_ASSIGNED)
+                || ($requiresValue && $value <= 0)) {
+               throw new RuntimeException('Invalid target actor');
+            }
+
+            $criteria = $target + [
+               'actor_role' => $role,
+               'actor_type' => $type,
+               'actor_value' => $requiresValue ? $value : [0, null],
+            ];
+            if (countElementsInTable($actor::getTable(), $criteria) > 0) {
+               continue;
+            }
+            $criteria['actor_value'] = $requiresValue ? $value : 0;
+            $notification = $entry['use_notification'] ?? 0;
+            if (!$actor->add($criteria + ['use_notification' => (int) ($notification === '1' || $notification === 1)])) {
+               throw new RuntimeException('Cannot add target actor');
+            }
+         }
+      }
+   }
+
    protected function getActorPanelPicker($role, array $actors, $panelId) {
       $actorClass = PluginFormcreatorTarget_Actor::class;
       $types = $actorClass::getEnumActorType();
@@ -2016,7 +2101,9 @@ SCRIPT;
          $actorClass::ACTOR_TYPE_SUPPLIER => Supplier::class,
       ];
       $valueFields = [];
+      $icons = [];
       foreach (array_keys($types) as $type) {
+         $icons[$type] = self::getActorPanelIcon($type);
          $used = array_column(array_filter($actors, static function ($actor) use ($type) {
             return $actor['actor_type'] == $type;
          }), 'actor_value');
@@ -2051,6 +2138,13 @@ SCRIPT;
 
       return [
          'id' => $panelId . '_form',
+         'draft' => [
+            'addField' => '_target_actor_add[' . $role . ']',
+            'removeField' => '_target_actor_remove[]',
+            'valueField' => 'actor_value',
+            'notificationField' => 'use_notification',
+            'icons' => $icons,
+         ],
          'action' => static::getFormURL(),
          'typeField' => [
             'type' => 'select',
@@ -2099,27 +2193,39 @@ SCRIPT;
             $name = $question->getName();
          }
       }
-      $groupTypes = [$actorClass::ACTOR_TYPE_GROUP, $actorClass::ACTOR_TYPE_QUESTION_GROUP, $actorClass::ACTOR_TYPE_GROUP_FROM_OBJECT, $actorClass::ACTOR_TYPE_TECH_GROUP_FROM_OBJECT];
       $entry = [
          'id' => $id,
          'type' => $type,
+         'draftValue' => (int) $actor['actor_value'],
          'name' => htmlspecialchars($name, ENT_QUOTES, 'UTF-8'),
          'url' => $url,
-         'subtitle' => htmlspecialchars($label . ' | ' . __('Email followup') . ': ' . ($actor['use_notification'] ? __('Yes') : __('No')), ENT_QUOTES, 'UTF-8'),
-         'icon' => in_array($type, $groupTypes) ? 'fas fa-users' : (in_array($type, [$actorClass::ACTOR_TYPE_SUPPLIER, $actorClass::ACTOR_TYPE_QUESTION_SUPPLIER]) ? 'fas fa-building' : 'fas fa-user'),
+         'subtitle' => htmlspecialchars($canedit ? $label : $label . ' | ' . __('Email followup') . ': ' . Dropdown::getYesNo($actor['use_notification']), ENT_QUOTES, 'UTF-8'),
+         'icon' => self::getActorPanelIcon($type),
          'persisted' => true,
-         'removeUrl' => $canedit ? static::getFormURL() . '?id=' . $this->getID() . '&delete_actor=' . $id : '',
+         'removable' => $canedit,
       ];
       if ($canedit) {
-         $entry['followupTitle'] = htmlspecialchars(__('Email followup') . ': ' . Dropdown::getYesNo($actor['use_notification']), ENT_QUOTES, 'UTF-8');
-         $entry['modal'] = 'formcreator-actor-followup-' . $id . '-' . mt_rand();
-         Ajax::createIframeModalWindow(
-            $entry['modal'],
-            $actorClass::getFormURLWithID($id),
-            ['width' => 600, 'height' => 300, 'title' => __('Email followup')]
-         );
+         $entry['draftNotification'] = [
+            'value' => (int) $actor['use_notification'],
+            'name' => '_target_actor_notification[' . $id . ']',
+         ];
       }
       return $entry;
+   }
+
+   private static function getActorPanelIcon(int $type): string {
+      switch ($type) {
+         case PluginFormcreatorTarget_Actor::ACTOR_TYPE_GROUP:
+         case PluginFormcreatorTarget_Actor::ACTOR_TYPE_QUESTION_GROUP:
+         case PluginFormcreatorTarget_Actor::ACTOR_TYPE_GROUP_FROM_OBJECT:
+         case PluginFormcreatorTarget_Actor::ACTOR_TYPE_TECH_GROUP_FROM_OBJECT:
+            return 'fas fa-users';
+         case PluginFormcreatorTarget_Actor::ACTOR_TYPE_SUPPLIER:
+         case PluginFormcreatorTarget_Actor::ACTOR_TYPE_QUESTION_SUPPLIER:
+            return 'fas fa-building';
+         default:
+            return 'fas fa-user';
+      }
    }
 
    public function deleteObsoleteItems(CommonDBTM $container, array $exclude) : bool {
