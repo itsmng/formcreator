@@ -176,8 +176,9 @@ class PluginFormcreatorTargetWorkflow extends PluginFormcreatorAbstractTarget
                          'itemtype' => PluginWorkflowsWorkflow::class,
                          'value' => $this->fields['workflows_id'],
                          'required' => true,
-                         'col_lg' => 12,
-                         'col_md' => 12,
+                         'col_lg' => 6,
+                         'col_md' => 6,
+                         'style' => 'width: 100%',
                      ],
                      __('Description', 'formcreator') => [
                          'type' => 'textarea',

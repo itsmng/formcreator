@@ -2723,6 +2723,7 @@ class PluginFormcreatorForm extends CommonDBTM implements
             'id' => 'SelectForWorkflow' . $rand,
             'values' => getOptionForItems(PluginWorkflowsWorkflow::class),
             'col_lg' => 6,
+            'style' => 'width: 100%',
             'init' => <<<JS
                (function(){
                   const workflowSelect = $('#SelectForWorkflow$rand');
