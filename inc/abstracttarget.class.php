@@ -1073,7 +1073,7 @@ PluginFormcreatorTranslatableInterface
               __('SLA (TTR)', 'formcreator') => [
                   'type' => 'select',
                   'id' => 'selectFormcreatorSlaSpecificTtr',
-                  'name' => '_sla_question_ttr',
+                  'name' => '_sla_specific_ttr',
                   'itemtype' => SLA::class,
                   'condition' => ['type' => SLM::TTR],
                   'value' => $this->fields["sla_question_ttr"],
