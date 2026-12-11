@@ -1674,14 +1674,8 @@ function plugin_formcreator_ChangeActorAssigned(value) {
 // === FIELDS EDITION ===
 
 function plugin_formcreator_changeDropdownItemtype(rand) {
-    const form = $('form[data-itemtype="PluginFormcreatorQuestion"]');
-    const dropdown_type = form.find('[name="dropdown_values"]').val();
-    const dropdown_id = form.find('[name="id"]').val();
-    const defaultValue = form.find('#dropdown_default_value_field');
-    const dropdownSettings = form.find('.plugin_formcreator_dropdown');
-    const ticketSettings = form.find('.plugin_formcreator_dropdown_ticket');
-    const serviceLevelSettings = form.find('.plugin_formcreator_dropdown_service_level');
-    const entitySettings = form.find('.plugin_formcreator_entity_assignable');
+    var dropdown_type = $('[data-itemtype="PluginFormcreatorQuestion"] [name="dropdown_values"]').val();
+    var dropdown_id = $('[data-itemtype="PluginFormcreatorQuestion"] [name="id"]').val();
 
     $.post({
         url: formcreatorRootDoc + '/ajax/dropdown_values.php',
@@ -1698,9 +1692,9 @@ function plugin_formcreator_changeDropdownItemtype(rand) {
         } else if (dropdown_type == 'SLA' || dropdown_type == 'OLA') {
             showServiceLevelSpecific = true;
         }
-        defaultValue.html(response);
-        ticketSettings.toggle(showTicketCategorySpecific);
-        serviceLevelSettings.toggle(showServiceLevelSpecific);
+        $('#dropdown_default_value_field').html(response);
+        $('.plugin_formcreator_dropdown_ticket').toggle(showTicketCategorySpecific);
+        $('.plugin_formcreator_dropdown_service_level').toggle(showServiceLevelSpecific);
 
         if (!isNaN(dropdown_type)) {
             // The variable seems not to be a itemtype
@@ -1716,9 +1710,11 @@ function plugin_formcreator_changeDropdownItemtype(rand) {
                 selectableRoot: $("#commonTreeDropdownSelectableRoot").val(),
             },
         }).done(function (response) {
-            dropdownSettings.html(response).show();
+            $('.plugin_formcreator_dropdown').html(response);
+            $('.plugin_formcreator_dropdown').toggle(true);
         }).fail(function () {
-            dropdownSettings.empty().hide();
+            $('.plugin_formcreator_dropdown').html("");
+            $('.plugin_formcreator_dropdown').toggle(false);
         });
 
         var entityAssignable = [
@@ -1752,16 +1748,13 @@ function plugin_formcreator_changeDropdownItemtype(rand) {
             'ApplianceType'
         ];
         var showEntityAssignable = (entityAssignable.indexOf(dropdown_type) >= 0);
-        entitySettings.toggle(showEntityAssignable);
+        $('.plugin_formcreator_entity_assignable').toggle(showEntityAssignable);
     });
 }
 
 function plugin_formcreator_changeGlpiObjectItemType() {
-    const form = $('form[data-itemtype="PluginFormcreatorQuestion"]');
-    const glpi_object = form.find('[name="glpi_objects"]').val();
-    const glpi_object_id = form.find('[name="id"]').val();
-    const defaultValue = form.find('#dropdown_default_value_field');
-    const dropdownSettings = form.find('.plugin_formcreator_dropdown');
+    var glpi_object = $('[data-itemtype="PluginFormcreatorQuestion"] [name="glpi_objects"]').val();
+    var glpi_object_id = $('[data-itemtype="PluginFormcreatorQuestion"] [name="id"]').val();
 
     $.post({
         url: formcreatorRootDoc + '/ajax/dropdown_values.php',
@@ -1770,7 +1763,7 @@ function plugin_formcreator_changeGlpiObjectItemType() {
             id: glpi_object_id
         },
     }).done(function (response) {
-        defaultValue.html(response);
+        $('#dropdown_default_value_field').html(response);
     });
 
     const applianceLinks = [
@@ -1785,7 +1778,7 @@ function plugin_formcreator_changeGlpiObjectItemType() {
         data: isApplianceLink ? {
             itemtype: glpi_object,
             forms_id: $('#plugin_formcreator_form').data('id'),
-            questions_id: glpi_object_id,
+            questions_id: $('[data-itemtype="PluginFormcreatorQuestion"] [name="id"]').val(),
             value: $('#formCreatorLinkValue').val(),
         } : {
             itemtype: glpi_object,
@@ -1794,9 +1787,11 @@ function plugin_formcreator_changeGlpiObjectItemType() {
             selectableRoot: $("#commonTreeDropdownSelectableRoot").val(),
         },
     }).done(function (response) {
-        dropdownSettings.html(response).show();
+        $('.plugin_formcreator_dropdown').html(response);
+        $('.plugin_formcreator_dropdown').toggle(true);
     }).fail(function () {
-        dropdownSettings.empty().hide();
+        $('.plugin_formcreator_dropdown').html("");
+        $('.plugin_formcreator_dropdown').toggle(false);
     });
 }
 
@@ -2018,6 +2013,26 @@ function pluginFormcreatorInitializeUrgency(fieldName, rand) {
     });
 }
 
+/**
+ * Get the CKEditor instance bound to a textarea.
+ * Editors are registered in window[<textarea id>], which does not work when
+ * the id is numeric (window[<number>] refers to a frame), so fall back to the
+ * instance attached to the editable element rendered after the textarea.
+ */
+function plugin_formcreator_getRichtextEditor(textarea) {
+    var editor = window[textarea.id];
+    if (editor && typeof editor.getData === 'function') {
+        return editor;
+    }
+
+    var sibling = textarea.nextElementSibling;
+    while (sibling && !sibling.classList.contains('ck-editor')) {
+        sibling = sibling.nextElementSibling;
+    }
+    var editable = sibling ? sibling.querySelector('.ck-editor__editable') : null;
+    return editable && editable.ckeditorInstance ? editable.ckeditorInstance : null;
+}
+
 function plugin_formcreator_syncRichtextForm(form) {
     if (!form) {
         return;
@@ -2025,8 +2040,8 @@ function plugin_formcreator_syncRichtextForm(form) {
 
     var textareas = form.querySelectorAll('textarea[id]');
     textareas.forEach(function (textarea) {
-        var editor = window[textarea.id];
-        if (editor && typeof editor.getData === 'function') {
+        var editor = plugin_formcreator_getRichtextEditor(textarea);
+        if (editor) {
             textarea.value = editor.getData();
         }
     });
@@ -2034,10 +2049,9 @@ function plugin_formcreator_syncRichtextForm(form) {
 
 function plugin_formcreator_destroyRichtextEditors(container) {
     container.find('textarea[id]').each(function () {
-        var editorId = this.id;
-        var editor = window[editorId];
+        var editor = plugin_formcreator_getRichtextEditor(this);
         if (editor && typeof editor.destroy === 'function') {
-            delete window[editorId];
+            delete window[this.id];
             Promise.resolve(editor.destroy()).catch(function (error) {
                 console.error(error);
             });
@@ -2045,13 +2059,11 @@ function plugin_formcreator_destroyRichtextEditors(container) {
     });
 }
 
-function plugin_formcreator_changeQuestionType() {
-    const form = $('form[data-itemtype="PluginFormcreatorQuestion"]');
-    const questionId = form.find('[name="id"]').val();
-    const questionType = form.find('[name="fieldtype"]').val();
+function plugin_formcreator_changeQuestionType(rand) {
+    var questionId = $('form[name="form"][data-itemtype="PluginFormcreatorQuestion"] [name="id"]').val();
+    var questionType = $('form[name="form"][data-itemtype="PluginFormcreatorQuestion"] [name="fieldtype"]').val();
 
-    form.data('questionTypeRequest')?.abort();
-    const request = $.post({
+    $.post({
         url: formcreatorRootDoc + '/ajax/question_design.php',
         data: {
             questionId: questionId,
@@ -2065,13 +2077,21 @@ function plugin_formcreator_changeQuestionType() {
             return;
         }
 
-        form.find('.plugin_formcreator_required').prop('disabled', !response.may_be_required);
-        form.find('.plugin_formcreator_mayBeEmpty').prop('disabled', !response.may_be_empty);
-        form.find('#plugin_formcreator_subtype_label').html(response.label ?? '');
-        form.find('#plugin_formcreator_subtype_value').html(response.field ?? '');
-        form.find('#plugin_formcreator_subtype_additions').html(response.additions ?? '');
+        $('.plugin_formcreator_required').attr('disabled', !response.may_be_required);
+        $('.plugin_formcreator_mayBeEmpty').attr('disabled', !response.may_be_empty);
+        $('#plugin_formcreator_subtype_label').html(response.label);
+        $('#plugin_formcreator_subtype_value').html(response.field);
+        plugin_formcreator_updateQuestionSpecific(response.additions);
     });
-    form.data('questionTypeRequest', request);
+}
+
+function plugin_formcreator_updateQuestionSpecific(html) {
+    $('.plugin_formcreator_question_specific').slice(1).remove();
+    if (html == '') {
+        $('.plugin_formcreator_question_specific').hide();
+        return;
+    }
+    $('.plugin_formcreator_question_specific').replaceWith(html);
 }
 
 function plugin_formcreator_changeLDAP(ldap) {
