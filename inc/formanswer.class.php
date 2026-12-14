@@ -1200,11 +1200,20 @@ class PluginFormcreatorFormAnswer extends CommonDBTM
       }
 
       if ($this->isAnswersValid) {
-         foreach ($this->questionFields as $id => $field) {
-            if (!$this->questionFields[$id]->isPrerequisites()) {
+         PluginFormcreatorFields::resetVisibilityCache();
+         foreach ($this->questionFields as $field) {
+            if (!$field->isPrerequisites() || !PluginFormcreatorFields::isVisible($field->getQuestion(), $this->questionFields)) {
                continue;
             }
-            if (PluginFormcreatorFields::isVisible($field->getQuestion(), $this->questionFields) && !$this->questionFields[$id]->isValid()) {
+            if (!$field->isValid()) {
+               $this->isAnswersValid = false;
+            } elseif ($field->isRequired() && $field->isEditableField() && !$field->hasInput($input)) {
+               // Some parsers supply a default even when the question was omitted.
+               Session::addMessageAfterRedirect(
+                  sprintf(__('A required field is empty: %s', 'formcreator'), $field->getLabel()),
+                  false,
+                  ERROR
+               );
                $this->isAnswersValid = false;
             }
          }
