@@ -84,10 +84,8 @@ class HiddenField extends PluginFormcreatorAbstractField
       $domId        = $fieldName . '_' . $rand;
       $defaultValue = Html::cleanInputText($this->question->fields['default_values']);
       return [mt_rand() => [
-         'type' => 'hidden',
-         'name' => $fieldName,
-         'value' => $defaultValue,
-         'id' => $domId,
+         'content' => '<input type="hidden" name="' . $fieldName . '" id="' . $domId . '" value="' . $defaultValue . '">',
+         'notitle' => true,
       ]];
    }
 
