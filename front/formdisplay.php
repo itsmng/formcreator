@@ -29,7 +29,7 @@
  * ---------------------------------------------------------------------
  */
 
-global $CFG_GLPI, $DB;
+global $CFG_GLPI;
 include ('../../../inc/includes.php');
 
 // Check if plugin is activated...
@@ -61,18 +61,9 @@ if (isset($_REQUEST['id'])
       }
    }
 
-   if ($form->fields['access_rights'] == PluginFormcreatorForm::ACCESS_RESTRICTED) {
-      $iterator = $DB->request(PluginFormcreatorForm_Profile::getTable(), [
-         'WHERE' => [
-            'profiles_id'                 => $_SESSION['glpiactiveprofile']['id'],
-            'plugin_formcreator_forms_id' => $form->getID()
-         ],
-         'LIMIT' => 1
-      ]);
-      if (count($iterator) == 0) {
-         Html::displayRightError();
-         exit();
-      }
+   if ($form->fields['access_rights'] == PluginFormcreatorForm::ACCESS_RESTRICTED && !$form->matchesAccessCriteria()) {
+      Html::displayRightError();
+      exit();
    }
    if (($form->fields['access_rights'] == PluginFormcreatorForm::ACCESS_PUBLIC) && (!isset($_SESSION['glpiID']))) {
       // If user is not authenticated, create temporary user

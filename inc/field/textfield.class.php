@@ -138,7 +138,7 @@ class TextField extends PluginFormcreatorAbstractField
 
    public function isValid(): bool {
       // If the field is required it can't be empty
-      if ($this->isRequired() && $this->value == '') {
+      if ($this->isRequired() && !preg_match('/\S/u', (string) $this->value)) {
          Session::addMessageAfterRedirect(
             __('A required field is empty:', 'formcreator') . ' ' . $this->getLabel(),
             false,

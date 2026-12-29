@@ -81,7 +81,7 @@ class PluginFormcreatorTarget_Actor extends CommonDBChild implements PluginFormc
    static function getEnumRole() {
       return [
          self::ACTOR_ROLE_REQUESTER => __('Requester'),
-         self::ACTOR_ROLE_OBSERVER  => __('Observer'),
+         self::ACTOR_ROLE_OBSERVER  => __('Observer', 'formcreator'),
          self::ACTOR_ROLE_ASSIGNED  => __('Assigned to'),
          // TODO : support ACTOR_ROLE_SUPPLIER
       ];

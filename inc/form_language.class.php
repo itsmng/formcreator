@@ -171,20 +171,19 @@ implements PluginFormcreatorExportableInterface
       if (!$form->getFromDB($this->fields['plugin_formcreator_forms_id'])) {
          return;
       }
-      $translations = $form->getTranslations($this->fields['name']);
-      foreach ($post['plugin_formcreator_translation'] as $translationId => $checked) {
-         if ($checked != '1') {
-            continue;
+      $language = $this->fields['name'];
+      $translations = $form->getTranslations($language);
+      foreach (array_keys($translations) as $original) {
+         $id = PluginFormcreatorTranslation::getTranslatableStringId($original);
+         if (($post['plugin_formcreator_translation'][$id] ?? null) === '1') {
+            unset($translations[$original]);
          }
-         $translated = $form->getTranslatableStrings([
-            'id'       => $translationId,
-            'language' => $this->fields['name'],
-         ]);
-         $original = $translated[$translated['id'][$translationId]][$translationId];
-         unset($translations[$original]);
       }
-      $form->setTranslations($this->fields['name'], $translations);
-      $TRANSLATE->clearCache('formcreator', $this->fields['name']);
+      if ($form->setTranslations($language, $translations)) {
+         $TRANSLATE->clearCache(PluginFormcreatorForm::getTranslationDomain($form->getID(), $language), $language);
+      } else {
+         Session::addMessageAfterRedirect(__('Error on executing the action'), false, ERROR);
+      }
    }
 
    public function showForm($ID, $options = []) {
@@ -259,163 +258,108 @@ implements PluginFormcreatorExportableInterface
       return true;
    }
 
-   public function showNewTranslation($options = []) {
-      $form = new PluginFormcreatorForm();
-      $form->getFromDB($this->fields[PluginFormcreatorForm::getForeignKeyField()]);
-
-      echo '<div data-itemtype="PluginFormcreatorForm_Language" data-id="' . $this->getID() . '">';
-      $options['formtitle'] = __('Add a translation', 'formcreator');
-      $options['target'] = 'javascript:plugin_formcreator.saveNewTranslation(this);';
-
-      $this->initForm($this->getID(), $options);
-      //$this->showFormHeader($options);
-      echo '<form name="plugin_formcreator_translation" onsubmit="plugin_formcreator.saveNewTranslation(this); return false;" >';
-      echo "<div class='spaced' id='tabsbody'>";
-      echo "<table class='tab_cadre_fixe' id='mainformtable'>";
-
-      echo "<tr class='tab_bg_1'><td>";
-      echo Html::hidden('name', ['value' => $this->fields['name']]);
-      echo "</td><td width='50%'>&nbsp;</td></tr>";
-
-      echo '<tr id="plugin_formcreator_editTranslation">';
-
-      echo PluginFormcreatorTranslation::getEditorFieldsHtml($this);
-      echo '</tr>';
-      echo "<tr class='tab_bg_1'><td>";
-      echo "</td><td width='50%'>&nbsp;</td></tr>";
-
-      echo '<tr class="tab_bg_2">'
-      . '<td class="center" colspan="4">'
-      . Html::hidden(self::getForeignKeyField(), ['value' => $this->getID()])
-      . '<button type="submit" value="<i class=&quot;fas fa-save&quot;></i>&nbsp;Save" name="save_translation" class="vsubmit">'
-      . '<i class="fas fa-save"></i>&nbsp;Save'
-      . '</button>'
-      . '</td>'
-      . '</tr>'
-      . '</table>';
-      Html::closeForm();
-      echo '</div>';
-   }
-
-   public function showTranslationEntry($input) : void {
-      $options['formtitle'] = __('Add a translation', 'formcreator');
-      $this->initForm($this->getID(), $options);
-      echo '<form name="plugin_formcreator_translation" onsubmit="plugin_formcreator.saveNewTranslation(this); return false;" >';
-      echo "<div class='spaced' id='tabsbody'>";
-      echo "<table class='tab_cadre_fixe' id='mainformtable'>";
-
-      echo PluginFormcreatorTranslation::getEditorFieldsHtml($this, $input['plugin_formcreator_translations_id']);
-
-      echo '<tr class="tab_bg_2">'
-      . '<td class="center" colspan="4">'
-      . Html::hidden(self::getForeignKeyField(), ['value' => $this->getID()])
-      . '<button type="submit" value="<i class=&quot;fas fa-save&quot;></i>&nbsp;Save" name="save_translation" class="vsubmit">'
-      . '<i class="fas fa-save"></i>&nbsp;Save'
-      . '</button>'
-      . '</td>'
-      . '</tr>'
-      . '</table>';
-      Html::closeForm();
-   }
-
-   public function showTranslations($options = []) {
-      $form = new PluginFormcreatorForm();
-      $form->getFromDB($this->fields[PluginFormcreatorForm::getForeignKeyField()]);
-      echo '<div data-itemtype="PluginFormcreatorForm_Language" data-id="' . $this->getID() . '">';
-      echo '<div>';
-      echo '<button'
-      . ' name="new_override"'
-      . ' class="vsubmit"'
-      . ' value="<i class=\'fas fa-plus\'></i>&nbsp;' . __('New translation', 'formcreator') . '"'
-      .' onclick="' . 'plugin_formcreator.newTranslation(' . $this->getID() . ')'
-      . '"><i class=\'fas fa-plus\'></i>&nbsp;' . __('New translation', 'formcreator') . '</button>';
-      echo '</div>';
-      echo '<div class="plugin_formcreator_filter_translations">';
-      echo '<input type="text" placeholder="'.__("Filter list", 'formcreator').'">';
-      echo '</div>';
-
-      $translations = $form->getTranslations($this->fields['name']);
-      if (count($translations) < 1) {
-         echo '<p>' . __('No translation found', 'formcreator') . '</p>';
+   public function showTranslationEditor(string $id = ''): void {
+      $inputs = PluginFormcreatorTranslation::getEditorInputs($this, $id);
+      if (!$inputs) {
+         if ($id !== '') {
+            http_response_code(404);
+            return;
+         }
+         echo '<p class="mb-0">' . __('No more string to translate', 'formcreator') . '</p>';
          return;
       }
 
-      $options['formtitle'] = false;
-      $options['formoptions'] = 'onsubmit="' . Html::getConfirmationOnActionScript(__('Do you want to delete the selected items?', 'formcreator')) . '"';
-      $this->showFormHeader($options);
-      $this->initForm($this->getID());
-      $rand = mt_rand();
+      $inputs[] = [
+         'type' => 'hidden',
+         'name' => self::getForeignKeyField(),
+         'value' => $this->getID(),
+      ];
+      $twig = Twig::load(GLPI_ROOT . '/templates', false);
+      $twig->getLoader()->addPath(dirname(__DIR__) . '/templates', 'formcreator');
+      echo $twig->render('@formcreator/translationEditor.twig', [
+         'action' => Plugin::getWebDir('formcreator') . '/ajax/translation.php',
+         'inputs' => $inputs,
+         'csrf_token' => $_SESSION['_glpi_csrf_token'],
+      ]);
+   }
 
-      if (count($translations) > 15) {
-         // Massive actions
-         echo '<table class="tab_cadre_fixe tab_glpi">'
-         . '<tr>'
-         . '<td width="30px"><img src="../../../pics/arrow-left-top.png" alt=""></td>'
-         . '<td width="100%" class="left">'
-         . Html::input('delete', ['class' => 'vsubmit', 'type' => 'submit', 'value' => __('Delete', 'formcreator')])
-         . '</td>'
-         . '</tr>'
-         . '</table>';
+   public function showTranslations() {
+      $form = new PluginFormcreatorForm();
+      if (!$form->getFromDB($this->fields[PluginFormcreatorForm::getForeignKeyField()])) {
+         return;
       }
 
-      echo '<table class="tab_cadrehov tab_cadre_fixe translation_list" id="translation_list' . $rand . '">';
-      echo '<thead>';
-      $header = '<tr>';
-      $header.= '<th>' . Html::getCheckAllAsCheckbox("translation_list$rand", $rand) . '</th>';
-      $header.= '<th>' . __('Original string', 'formcreator') . '</th>';
-      $header.= '<th>' . __('Translation', 'formcreator') . '</th>';
-      $header.= '</tr>';
-      echo $header;
-      echo '</thead>';
+      $languageId = $this->getID();
+      $tableId = 'plugin-formcreator-translations-' . $languageId;
+      $canEdit = self::canUpdate() && $this->canUpdateItem();
+      if ($canEdit) {
+         echo '<div class="mb-3">'
+            . '<button type="button" class="btn btn-primary" onclick="plugin_formcreator.openTranslationEditor(' . $languageId . ')">'
+            . '<i class="fas fa-plus me-2" aria-hidden="true"></i>' . __('New translation', 'formcreator')
+            . '</button></div>'
+            . '<div class="modal fade" id="' . $tableId . '-editor" tabindex="-1" aria-labelledby="' . $tableId . '-title">'
+            . '<div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">'
+            . '<div class="modal-header"><h2 class="modal-title fs-5" id="' . $tableId . '-title">'
+            . __('Translation', 'formcreator') . '</h2>'
+            . '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . htmlspecialchars(__('Close'), ENT_QUOTES, 'UTF-8') . '"></button>'
+            . '</div><div class="modal-body"></div></div></div></div>';
+      }
 
-      echo '<tbody>';
+      $translations = $form->getTranslations($this->fields['name']);
+      if (!$translations) {
+         echo '<p class="mb-0">' . __('No translation found', 'formcreator') . '</p>';
+         return;
+      }
+
+      $rows = [];
+      $selection = [];
       foreach ($translations as $original => $translated) {
          $id = PluginFormcreatorTranslation::getTranslatableStringId($original);
-         echo '<tr data-itemtype="PluginFormcreatorTranslation" data-id="' . $id . '">';
-         echo '<td>'
-         . Html::getCheckbox([
-            'name'  => 'plugin_formcreator_translation[' . $id . ']',
-            'value' => 1,
-         ])
-         . '</td>';
-         echo "<td><a href='#' onclick='plugin_formcreator.showUpdateTranslationForm(this)'>" . $original . "</a></td>";
-         echo "<td><a href='#' onclick='plugin_formcreator.showUpdateTranslationForm(this)'>" . $translated . "</a></td>";
-         echo '</tr>';
+         $row = [];
+         foreach ([$original, $translated] as $value) {
+            $preview = htmlspecialchars(Html::entity_decode_deep(Html::clean($value)), ENT_QUOTES, 'UTF-8');
+            $row[] = $canEdit
+               ? '<a href="#" onclick="plugin_formcreator.openTranslationEditor(' . $languageId . ', &quot;' . $id . '&quot;); return false;">' . $preview . '</a>'
+               : $preview;
+         }
+         $rows[$id] = $row;
+         $selection[$id] = 'plugin_formcreator_translation[' . $id . ']';
       }
-      echo '</tbody>';
-      echo '</table>';
 
-      if (count($translations) > 0) {
-         // Massive actions
-         echo '<table class="tab_cadre_fixe tab_glpi">'
-         . '<tr>'
-         . '<td width="30px"><img src="../../../pics/arrow-left.png" alt=""></td>'
-         . '<td width="100%" class="left">'
-         . Html::input('delete', ['class' => 'vsubmit', 'type' => 'submit', 'value' => __('Delete', 'formcreator')])
-         . '</td>'
-         . '</tr>'
-         . '</table>';
+      $table = [
+         'id' => $tableId,
+         'fields' => [__('Original string', 'formcreator'), __('Translation', 'formcreator')],
+         'values' => $rows,
+         'search' => true,
+         'search_placeholder' => __('Filter list', 'formcreator'),
+         'show_export' => false,
+      ];
+      if ($canEdit) {
+         $table['massive_action'] = $selection;
+         $confirmation = htmlspecialchars(
+            Html::getConfirmationOnActionScript(__('Do you want to delete the selected items?', 'formcreator')),
+            ENT_QUOTES,
+            'UTF-8'
+         );
+         echo '<form method="post" id="' . $tableId . '-delete" action="' . self::getFormURL() . '" onsubmit="' . $confirmation . '">'
+            . Html::hidden('id', ['value' => $languageId])
+            . Html::hidden('delete', ['value' => 1]);
+         Html::closeForm();
+         echo Html::scriptBlock("plugin_formcreator.bindTranslationActions('$tableId');");
       }
-      echo Html::hidden('id', ['value' => $this->getID()]);
-      $this->showFormButtons([
-         'canedit' => false,
-         'candel'  => false,
-      ]);
-      echo '</div>';
+      renderTwigTemplate('table.twig', $table);
    }
 
    public static function showForForm(CommonDBTM $item, $withtemplate = '') {
       global $DB;
 
-      $rand    = mt_rand();
       $canedit = $item->can($item->getID(), UPDATE);
 
       if ($canedit) {
          $formId = $item->getID();
-         $url = self::getFormURL();
-         echo "<div class='center'>" .
-            "<a class='btn btn-secondary' href='#' onclick='plugin_formcreator.createLanguage($formId);'>" . __('Add a new language', 'formcreator') .
-            "</a></div><br>";
+         echo "<div class='mb-3'>" .
+            "<button type='button' class='btn btn-primary' onclick='plugin_formcreator.createLanguage($formId);'>" . __('Add a new language', 'formcreator') .
+            "</button></div>";
          echo '<div id="plugin_formcreator_formLanguage"></div>';
       }
 
@@ -426,15 +370,8 @@ implements PluginFormcreatorExportableInterface
          ],
          'ORDER'  => ['name ASC']
       ]);
-      if (count($iterator) < 1) {
-         echo "<table class='tab_cadre_fixe'><tr class='tab_bg_2'>";
-         echo "<th class='b'>" . __('No translation found', 'formcreator') . "</th></tr>";
-         echo "</table>";
-         return true;
-      }
-
-      $massContainerId = 'mass' . __CLASS__ . $rand;
-      if ($canedit) {
+      $massContainerId = 'plugin-formcreator-languages-' . $item->getID();
+      if ($canedit && count($iterator)) {
          $massiveactionparams = [
             'container' => $massContainerId,
             'is_deleted' => false,
@@ -451,12 +388,16 @@ implements PluginFormcreatorExportableInterface
          $massive_action[] = sprintf('item[%s][%s]', __CLASS__, $id);
       }
 
-      renderTwigTemplate('table.twig', [
+      $table = [
          'id' => $massContainerId,
          'fields' => [__('Language')],
          'values' => $values,
-         'massive_action' => $massive_action,
-      ]);
+         'show_export' => false,
+      ];
+      if ($canedit && $massive_action) {
+         $table['massive_action'] = $massive_action;
+      }
+      renderTwigTemplate('table.twig', $table);
       return true;
    }
 

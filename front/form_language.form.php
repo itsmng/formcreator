@@ -46,7 +46,8 @@ if (isset($_POST['add'])) {
    $formLanguage->update($_POST);
    Html::back();
 } else if (isset($_POST['delete'])) {
-   if ($formLanguage->getFromDB((int) $_POST['id'])) {
+   $formLanguage->check((int) $_POST['id'], UPDATE);
+   if (!empty($_POST['plugin_formcreator_translation'])) {
       $formLanguage->massDeleteTranslations($_POST);
    }
    Html::back();

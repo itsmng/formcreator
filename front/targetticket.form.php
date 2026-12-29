@@ -41,7 +41,7 @@ $targetticket = new PluginFormcreatorTargetTicket();
 
 // Edit an existing target ticket
 if (isset($_POST['update'])) {
-   $targetticket->update($_POST);
+   $targetticket->saveTargetSettings($_POST);
    Html::back();
 
 } else if (isset($_POST['actor_role'])) {

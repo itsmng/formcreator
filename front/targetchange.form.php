@@ -41,7 +41,7 @@ $targetchange = new PluginFormcreatorTargetChange();
 
 // Edit an existing target change
 if (isset($_POST["update"])) {
-   $targetchange->update($_POST);
+   $targetchange->saveTargetSettings($_POST);
    Html::back();
 
 } else if (isset($_POST['actor_role'])) {

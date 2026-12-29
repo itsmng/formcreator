@@ -171,8 +171,9 @@ class TextareaField extends TextField
    }
 
    public function isValid(): bool {
-      // If the field is required it can't be empty
-      if ($this->isRequired() && $this->value == '') {
+      // Empty editor paragraphs may contain line breaks and non-breaking spaces.
+      $content = strip_tags((string) $this->value, '<img>');
+      if ($this->isRequired() && !preg_match('/\S/u', html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
          Session::addMessageAfterRedirect(
             __('A required field is empty:', 'formcreator') . ' ' . $this->getLabel(),
             false,
